@@ -1,3 +1,7 @@
+Team memeber
+1)Sanjiv Lama
+2)Amshu Bhandari
+3) Bhuwan Rai
 # WasteWise AI: Industrial Waste Valorization
 
 An interactive Streamlit prototype for exploring waste mineralization, reactor operating conditions, and estimated carbon removal. Choose a facility profile or enter a custom mix, adjust process assumptions, and review the resulting action plan and visual digital twin.
