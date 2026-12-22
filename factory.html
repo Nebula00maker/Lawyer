@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { margin: 0; background: #0F172A; font-family: sans-serif; color: #F8FAFC; overflow: hidden; }
+  .card { border: 1px solid #334155; border-radius: 14px; padding: 12px; background: #0F172A; }
+  .header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
+  #title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { background: #1E293B; padding: 4px 10px; border-radius: 8px; border: 1px solid #334155; font-size: 13px; }
+  canvas { width: 100%; height: 235px; background: #1E293B; border-radius: 10px; display: block; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <span id="title" style="font-weight:700; color:#34D399;"></span>
+    <span id="output" class="badge"></span>
+  </div>
+  <canvas id="sim" width="920" height="235"></canvas>
+</div>
+<script>
+  const p = new URLSearchParams(window.location.search);
+  const factory = p.get("factory") || "";
+  const wasteName = p.get("wasteName") || "Cement Kiln Dust";
+  const gasMix = JSON.parse(p.get("gasMix") || "[]");
+  const displayWasteName = gasMix.length
+    ? gasMix.map(item => item.name).join(" + ")
+    : [factory, wasteName].filter(Boolean).join(": ");
+  const byproduct = p.get("byproduct") || "Carbonate Product";
+  const waste = parseFloat(p.get("waste") || "50");
+  const cao = parseFloat(p.get("cao") || "52");
+  const mgo = parseFloat(p.get("mgo") || "4.5");
+  const co2 = parseFloat(p.get("co2") || "22");
+  const temp = parseFloat(p.get("temp") || "65");
+  const waterPct = parseFloat(p.get("waterPct") || "22");
+  const waterTons = parseFloat(p.get("waterTons") || "11");
+  const press = parseFloat(p.get("press") || "5.0");
+  const hrs = parseFloat(p.get("hrs") || "6.0");
+  const netCo2 = parseFloat(p.get("netCo2") || "18.0");
+  const profit = parseFloat(p.get("profit") || "2000");
+  const credit = parseFloat(p.get("credit") || "85");
+  const elec = parseFloat(p.get("elec") || "0.08");
+  const mode = p.get("mode") || "THERMAL";
+  const grid = p.get("grid") || "Hydro Grid";
+  const mpa = p.get("mpa") || "19.0";
+
+  const productTons = parseFloat(p.get("outTons") || String(waste + netCo2));
+  const color = mode === "BIO-ENZYME" ? "#06B6D4" : (mode === "MICROBIAL" ? "#A855F7" : (temp >= 80 ? "#EF4444" : "#F59E0B"));
+
+  document.getElementById("title").textContent = `🏭 LIVE DIGITAL TWIN — ${displayWasteName} (${mode})`;
+  document.getElementById("output").textContent = `Output: ${productTons.toFixed(1)} t/day ${byproduct} (${mpa} MPa) | Profit: $${Math.round(profit).toLocaleString()}/day`;
+
+  const canvas = document.getElementById("sim");
+  const ctx = canvas.getContext("2d");
+  let t = 0;
+
+  function draw() {
+    ctx.clearRect(0, 0, 920, 235);
+    t += 0.012 + (waste / 200) * 0.028;
+
+    ctx.fillStyle = "#0F172A"; ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(12, 10, 175, 52, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#F8FAFC"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText(`BATCH: ${waste} Metric Tons`, 20, 26);
+    if (gasMix.length) {
+      ctx.fillStyle = "#94A3B8"; ctx.font = "9px sans-serif";
+      const composition = gasMix.map(item => `${item.name}: ${item.percent}%`).join(" • ");
+      ctx.fillText(composition, 20, 47, 160);
+    } else {
+      ctx.fillStyle = "#94A3B8"; ctx.font = "10px sans-serif";
+      ctx.fillText(`CaO: ${cao.toFixed(1)}% | MgO: ${mgo.toFixed(1)}%`, 20, 41);
+      ctx.fillStyle = "#FBBF24";
+      ctx.fillText(`Flue Gas CO₂: ${co2.toFixed(1)}%`, 20, 55);
+    }
+
+    ctx.fillStyle = "#475569"; ctx.strokeStyle = "#94A3B8";
+    ctx.beginPath(); ctx.moveTo(45, 72); ctx.lineTo(155, 72); ctx.lineTo(125, 124); ctx.lineTo(75, 124); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#334155"; ctx.fillRect(90, 155, 165, 18);
+    ctx.fillStyle = "#38BDF8"; ctx.font = "bold 10px sans-serif";
+    ctx.fillText(`💧 ${waterPct.toFixed(0)}% Water (${waterTons.toFixed(1)}t)`, 118, 147);
+    for (let i = 0; i < 4; i++) {
+      const px = 95 + ((t * 95 + i * 40) % 155);
+      ctx.fillStyle = i % 2 === 0 ? "#E2E8F0" : "#38BDF8";
+      ctx.beginPath(); ctx.arc(px, 164, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = "#0F172A"; ctx.strokeStyle = "#FBBF24";
+    ctx.beginPath(); ctx.roundRect(260, 10, 152, 34, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#FBBF24"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+    if (gasMix.length) {
+      ctx.fillText("GAS MIX INPUT", 336, 24);
+      ctx.fillStyle = "#FDE68A"; ctx.font = "9px sans-serif";
+      const gasNames = gasMix.map(item => `${item.name} ${item.percent}%`).join(" + ");
+      ctx.fillText(gasNames, 336, 37, 140);
+    } else {
+      ctx.fillText("CHIMNEY FLUE GAS", 336, 24);
+      ctx.fillStyle = "#FDE68A"; ctx.font = "10px sans-serif";
+      ctx.fillText(`CO₂: ${co2.toFixed(1)}% | ${grid}`, 336, 37);
+    }
+    ctx.fillStyle = "#334155"; ctx.fillRect(322, 44, 28, 56);
+    for (let i = 0; i < 3; i++) {
+      const gy = 48 + ((t * 50 + i * 18) % 50);
+      ctx.fillStyle = "#FBBF24"; ctx.beginPath(); ctx.arc(336, gy, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = "#0F172A"; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(255, 100, 162, 118, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#F8FAFC"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText("AI BIO-REACTOR", 336, 118);
+    ctx.fillStyle = color;
+    ctx.fillText(`🌡️ ${temp.toFixed(0)}°C | ⚙️ ${press.toFixed(1)} bar`, 336, 134);
+    ctx.fillStyle = "#94A3B8"; ctx.font = "10px sans-serif";
+    ctx.fillText(`⏱️ ${hrs.toFixed(1)} hrs | ${mode}`, 336, 148);
+
+    ctx.save(); ctx.translate(336, 180); ctx.rotate(t * 2.6);
+    ctx.strokeStyle = "#10B981"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-32, 0); ctx.lineTo(32, 0); ctx.stroke();
+    ctx.restore();
+
+    for (let i = 0; i < 5; i++) {
+      const prog = ((t * 0.8 + i * 0.2) % 1);
+      const bx = 285 + i * 25;
+      const by = 205 - prog * 45;
+      ctx.fillStyle = prog > 0.5 ? "#10B981" : "#FBBF24";
+      ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = "#334155"; ctx.fillRect(417, 162, 85, 18);
+    ctx.fillStyle = "#1E293B"; ctx.strokeStyle = "#10B981"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(502, 120, 95, 90, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#34D399"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText("PRODUCT PRESS", 549, 138);
+    const pistonY = 148 + Math.abs(Math.sin(t * 2)) * 22;
+    ctx.fillStyle = "#10B981"; ctx.fillRect(524, pistonY, 50, 13);
+    ctx.fillStyle = "#059669"; ctx.fillRect(520, 184, 58, 16);
+
+    ctx.fillStyle = "#0F172A"; ctx.strokeStyle = "#10B981"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(595, 10, 312, 72, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#34D399"; ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`🪨 NET CO₂ LOCKED: ${netCo2.toFixed(2)} tons/day`, 751, 27);
+    ctx.fillStyle = "#CBD5E1"; ctx.font = "10px sans-serif";
+    ctx.fillText(`Recipe: ${temp.toFixed(0)}°C • ${waterPct.toFixed(0)}% H₂O (${waterTons.toFixed(1)}t) • ${press.toFixed(1)} bar • ${hrs.toFixed(1)}h`, 751, 43);
+    ctx.fillStyle = "#FBBF24"; ctx.font = "bold 10px sans-serif";
+    ctx.fillText(`💰 Credit: $${credit}/t • Power: $${elec.toFixed(2)}/kWh`, 751, 58);
+    ctx.fillStyle = "#94A3B8"; ctx.font = "10px sans-serif";
+    ctx.fillText(`Net Value: $${Math.round(profit).toLocaleString()}/day (${Math.round(netCo2*330).toLocaleString()}t CO₂/yr)`, 751, 73);
+
+    ctx.fillStyle = "#475569"; ctx.fillRect(597, 196, 295, 12);
+    ctx.fillStyle = "#CBD5E1"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText(`${byproduct.toUpperCase()} (${productTons.toFixed(1)}t/day)`, 745, 224, 300);
+
+    for (let i = 0; i < 4; i++) {
+      const bx = 602 + ((t * 75 + i * 72) % 255);
+      ctx.fillStyle = i % 2 === 0 ? "#10B981" : "#059669";
+      ctx.fillRect(bx, 174, 42, 20);
+    }
+
+    ctx.textAlign = "left";
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+</body>
+</html>
